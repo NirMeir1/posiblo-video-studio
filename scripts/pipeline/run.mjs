@@ -29,6 +29,12 @@ Options:
 The run pauses before rendering until you approve the scene plan.
 Outputs stay in out/<slug>/. Nothing is uploaded or published.`;
 
+/**
+ * Options to repeat in the printed approval command: everything except --approve-scenes and
+ * --rerun-from <stage> (repeating that would redo stage 5 and overwrite the plan being approved).
+ */
+export const approvalArgs = args => args.filter((a, i) => a !== '--approve-scenes' && a !== '--rerun-from' && args[i - 1] !== '--rerun-from');
+
 export const parseArgs = argv => {
   const options = {language: 'he', transcriber: 'ivrit', whisperModel: 'large-v3-turbo', slug: null, rerunFrom: null, approveScenes: false, input: null};
   const flags = {'--slug': 'slug', '--language': 'language', '--transcriber': 'transcriber', '--whisper-model': 'whisperModel', '--rerun-from': 'rerunFrom'};
@@ -107,7 +113,10 @@ const main = async () => {
   }
 
   // Fail before any slow stage if the API configuration needed later is missing.
-  const apiStillNeeded = ['clip-selection', 'metadata'].some(id => state.stages[id]?.status !== 'complete') || options.rerunFrom;
+  // Any unfinished stage up to metadata means metadata runs again (later stages always rerun),
+  // even if an earlier run left metadata marked complete.
+  const metadataIndex = STAGES.findIndex(s => s.id === 'metadata');
+  const apiStillNeeded = STAGES.slice(0, metadataIndex + 1).some(s => state.stages[s.id]?.status !== 'complete') || options.rerunFrom;
   let anthropic = null;
   if (apiStillNeeded) {
     const {model, sceneModel} = readAnthropicConfig();
@@ -138,7 +147,7 @@ The plan has ${d.scenes} animated scene(s). Read why in: ${d.planMd}
    ${d.studio}
 2. Optional: edit or delete scenes in ${d.planJson}
 3. Approve and render:
-   npm run pipeline -- "${process.argv[2]}" --approve-scenes${process.argv.slice(3).filter(a => a !== '--approve-scenes').map(a => ` ${a}`).join('')}`);
+   npm run pipeline -- "${process.argv[2]}" --approve-scenes${approvalArgs(process.argv.slice(3)).map(a => ` ${a}`).join('')}`);
       return;
     }
     if (error instanceof StageFailure) {

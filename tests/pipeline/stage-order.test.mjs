@@ -139,3 +139,8 @@ test('argument parsing', () => {
   assert.equal(parseArgs(['v.mp4', '--transcriber', 'whisper-webgpu']).transcriber, 'whisper-webgpu');
   assert.throws(() => parseArgs(['v.mp4', '--transcriber', 'cloud']), /--transcriber/);
 });
+
+test('printed approval command drops --rerun-from and its stage, keeps other options', async () => {
+  const {approvalArgs} = await import('../../scripts/pipeline/run.mjs');
+  assert.deepEqual(approvalArgs(['--rerun-from', 'clean-cut', '--approve-scenes', '--slug', 'x']), ['--slug', 'x']);
+});
